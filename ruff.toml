@@ -1,0 +1,6 @@
+# Keep the lint rule set explicit. Newer ruff releases enable many more
+# rules by default, which would fail CI without any change to the code.
+target-version = "py311"
+
+[lint]
+select = ["E4", "E7", "E9", "F"]
