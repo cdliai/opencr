@@ -1,4 +1,4 @@
-import fitz  # PyMuPDF
+import pymupdf
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,7 +25,7 @@ class PageAnalyzer:
     """
 
     def analyze_document(self, pdf_path: Path) -> list[PageProfile]:
-        doc = fitz.open(str(pdf_path))
+        doc = pymupdf.open(str(pdf_path))
         profiles = []
 
         for page_num in range(len(doc)):

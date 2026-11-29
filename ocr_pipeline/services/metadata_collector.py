@@ -1,6 +1,6 @@
 from pathlib import Path
 
-import fitz
+import pymupdf
 import tiktoken
 
 from ocr_pipeline.models.metadata import PageMetadata
@@ -75,7 +75,7 @@ class MetadataCollector:
 
     def extract_pdf_metadata(self, pdf_path: Path) -> dict:
         """Extract PDF-level metadata using PyMuPDF."""
-        doc = fitz.open(str(pdf_path))
+        doc = pymupdf.open(str(pdf_path))
         meta = doc.metadata or {}
         result = {
             "total_pages": len(doc),
