@@ -28,7 +28,7 @@ jobs:
         run: |
           pip install -U pip
           pip install -r ocr_pipeline/requirements.txt
-          pip install pytest pytest-asyncio ruff
+          pip install -r requirements-dev.txt
 
       - name: Lint
         run: ruff check ocr_pipeline tests scripts
