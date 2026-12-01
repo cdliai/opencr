@@ -2,7 +2,7 @@ import asyncio
 import hashlib
 from pathlib import Path
 
-import fitz
+import pymupdf
 
 from ocr_pipeline.services.db import Database
 
@@ -16,7 +16,7 @@ def _hash_file_sync(path: Path) -> str:
 
 
 def _count_pages_sync(path: Path) -> int:
-    with fitz.open(str(path)) as doc:
+    with pymupdf.open(str(path)) as doc:
         return len(doc)
 
 

@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import AsyncIterator
 
-import fitz
+import pymupdf
 
 from ocr_pipeline.config import settings
 from ocr_pipeline.services.batch_processor import BatchProcessor
@@ -63,7 +63,7 @@ class RunOrchestrator:
 
     @staticmethod
     def _count_pages(pdf_path: Path) -> int:
-        with fitz.open(str(pdf_path)) as doc:
+        with pymupdf.open(str(pdf_path)) as doc:
             return len(doc)
 
     async def _stage_document(self, file_path: Path) -> StagedDocument:
