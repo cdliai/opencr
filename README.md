@@ -1,21 +1,18 @@
-# <img src="public/opencr-logo.png" width="40" valign="middle"> OpenCR
+# <img src="public/opencr-logo.png" width="40" valign="middle" alt=""> OpenCR · OCR for Turkish and archival documents
 
-> High-performance OCR pipeline for Turkish, archival, and complex-layout documents — turning PDFs into HuggingFace-ready training datasets.
+[Türkçe](README.tr.md) · [CDLI examples](https://cdli.ai/en/open-source/opencr) · [Wiki](https://github.com/cdliai/opencr/wiki) · [Contributors](https://cdli.ai/en/open-source/contributors?project=opencr)
 
-OpenCR is an end-to-end open-source pipeline that converts PDFs (especially Turkish text, archival material, and pages with complex layout) into clean Parquet datasets ready for LLM training and retrieval.
+OpenCR reads scanned PDFs and exports page and document records in Parquet format. Keep raw OCR, cleaned text, validation status and physical page numbers together for search and language research. The local stack uses DeepSeek-OCR-2 with vLLM. You can also connect an existing compatible model server.
 
-For Turkish documents, see: [README.tr.md](./README.tr.md)
+## Try an example without a GPU
 
----
+The [Anadolu OCR Corpus walkthrough](https://github.com/cdliai/opencr/wiki/Corpus) uses a public OpenCR export of 18,897 pages from 52 PDFs. Download the test split to see how a word split across lines on page 104 changes during cleanup. Automated checks flag pages for review. To measure transcription accuracy, compare against independent references using [character and word error rates](https://github.com/cdliai/opencr/wiki/Evaluation).
 
-## Why OpenCR?
+Run the [synthetic scoring controls](benchmarks/README.md) from the repository root with Python 3.11 or later. The missing fourth page is intentional.
 
-- **Turkish-first accuracy.** Built around DeepSeek-OCR-2, it handles Turkish characters and difficult page layouts better than off-the-shelf OCR.
-- **Dataset factory.** Outputs are packaged directly as `pages.parquet` + `documents.parquet` with deterministic train/validation/test splits and a HuggingFace dataset card.
-- **Operator console.** A single-page web UI to monitor runs, page-by-page validate quality, retry, and publish to HuggingFace.
-- **GPU-first backend.** Production-grade NVIDIA + vLLM by default, with an optional remote mode for any OpenAI-compatible GPU model server.
-
----
+```bash
+python3 benchmarks/run.py benchmarks/fixtures/synthetic-gold.jsonl benchmarks/fixtures/synthetic-hypotheses.jsonl
+```
 
 ## Quickstart
 
@@ -27,16 +24,17 @@ Requires Docker, an NVIDIA GPU, and the NVIDIA Container Toolkit.
 docker compose up -d
 ```
 
-Open http://localhost:39672. Drop PDFs in `./input/`, hit **Start OCR run**.
+At http://localhost:39672, choose **Documents → Upload PDFs**, select the document and click **Start run**. Inspect flagged pages in **Runs**.
 
-### Option 2 — Remote model server (point at any OpenAI-compatible endpoint)
+### Option 2 — Remote model server
 
-If you already run vLLM somewhere, or use OpenRouter, or another endpoint 
-serving DeepSeek-OCR-2:
+Use an OpenAI-compatible endpoint serving DeepSeek-OCR-2. If it requires a key, set `MODEL_API_KEY` in your environment before starting the app.
 
 ```bash
-pip install -r ocr_pipeline/requirements.txt
-MODEL_BACKEND=remote MODEL_SERVER_URL=https://your-endpoint MODEL_API_KEY=sk-... ./scripts/start.sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r ocr_pipeline/requirements.txt
+HOST=127.0.0.1 MODEL_BACKEND=remote MODEL_SERVER_URL=https://your-endpoint ./scripts/start.sh
 ```
 
 ---
@@ -124,6 +122,8 @@ Tests live under `tests/`. UI is plain HTML + Alpine.js — no build step.
 ---
 
 ## Contributing
+
+[Contribution priorities](https://github.com/cdliai/opencr/wiki/Roadmap) · [Open issues](https://github.com/cdliai/opencr/issues)
 
 Contributions are welcome — bug reports, Turkish-language 
 test fixtures, benchmarks against other OCR engines, deployment 
