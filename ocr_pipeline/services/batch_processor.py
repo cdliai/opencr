@@ -113,6 +113,18 @@ class BatchProcessor:
             strategies[attempt]["mode"],
         )
 
+    def _embedded_text(self, profile: PageProfile) -> str | None:
+        text = profile.embedded_text
+        if not settings.prefer_embedded_text or not text or profile.has_images:
+            return None
+        if any(c == "\ufffd" or (not c.isprintable() and c not in "\n\r\t") for c in text):
+            return None
+        if sum(c.isalpha() for c in text) < len(text) * 0.4 or len(set(text)) < 10:
+            return None
+        if self.validator.validate(text, profile.page_num).status != ValidationStatus.PASS:
+            return None
+        return text
+
     async def _process_page(
         self,
         run_id: str,
@@ -135,13 +147,18 @@ class BatchProcessor:
                 "mode": profile.recommended_mode,
             })
 
-            image = await asyncio.to_thread(
-                self.renderer.render_page, pdf_path, page_num, profile.recommended_dpi
-            )
             t0 = time.perf_counter()
-            raw_text, clean_text, attempt, mode_used = await self.extract_with_retry(
-                image, page_num, max_retries=settings.max_retries
-            )
+            embedded = self._embedded_text(profile)
+            if embedded is not None:
+                raw_text = embedded
+                clean_text = self.cleaner.clean(raw_text, strip_refs=self.strip_refs)
+                attempt, mode_used, dpi = 0, "embedded_pdf_text", 0
+            else:
+                dpi = profile.recommended_dpi
+                image = await asyncio.to_thread(self.renderer.render_page, pdf_path, page_num, dpi)
+                raw_text, clean_text, attempt, mode_used = await self.extract_with_retry(
+                    image, page_num, max_retries=settings.max_retries
+                )
             processing_ms = (time.perf_counter() - t0) * 1000
 
             validation = self.validator.validate(clean_text, page_num)
@@ -152,7 +169,7 @@ class BatchProcessor:
                 processing_time_ms=processing_ms,
                 mode=mode_used,
                 attempt=attempt,
-                dpi=profile.recommended_dpi,
+                dpi=dpi,
                 script_analysis=script_analysis,
                 validation_result=validation,
                 page_profile=profile,

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from ocr_pipeline.config import settings
 from ocr_pipeline.services.dataset_exporter import PROJECT_METADATA
-from ocr_pipeline.services.output_writer import PAGE_BREAK
+from ocr_pipeline.services.export_quality import ExportQuality
 from ocr_pipeline.services.pdf_renderer import PDFRenderer
 
 
@@ -25,13 +25,6 @@ class OCRPairExporter:
     def __init__(self, export_dir: Path, renderer: PDFRenderer | None = None):
         self.export_dir = export_dir
         self.renderer = renderer or PDFRenderer()
-
-    @staticmethod
-    def _split_pages(text: str, total_pages: int) -> list[str]:
-        pages = text.split(PAGE_BREAK) if text else [""]
-        if len(pages) < total_pages:
-            pages.extend([""] * (total_pages - len(pages)))
-        return pages[:total_pages]
 
     @staticmethod
     def _split_name(stable_key: str) -> str:
@@ -89,6 +82,7 @@ class OCRPairExporter:
         split_rows: dict[str, list[dict]] = {"train": [], "validation": [], "test": []}
         pages_count = 0
 
+        quality = ExportQuality()
         for doc in documents:
             if doc.get("status") != "completed":
                 continue
@@ -110,25 +104,23 @@ class OCRPairExporter:
                 or len(pages_by_document.get(document_id, []))
                 or 0
             )
-            raw_pages = self._split_pages(
-                self._read_text(doc.get("artifact_raw_txt")), total_pages
-            )
-            clean_pages = self._split_pages(
-                self._read_text(doc.get("artifact_clean_txt")), total_pages
+            selected = quality.select(
+                document_id, total_pages, pages_by_document.get(document_id, []),
+                self._read_text(doc.get("artifact_raw_txt")),
+                self._read_text(doc.get("artifact_clean_txt")),
             )
             page_rows = {
                 row["page_num"]: row for row in pages_by_document.get(document_id, [])
             }
 
-            for page_num in range(1, total_pages + 1):
+            for page_num in sorted(selected):
                 page_id = f"{document_id}_page_{page_num:04d}"
                 image_rel = f"images/{page_id}.png"
                 image = self.renderer.render_page(pdf_path, page_num, dpi)
                 image.save(images_dir / f"{page_id}.png", format="PNG")
 
                 page_meta = page_rows.get(page_num, {})
-                raw_text = raw_pages[page_num - 1]
-                clean_text = clean_pages[page_num - 1]
+                raw_text, clean_text = selected[page_num]
                 text = clean_text if text_mode == "clean" else raw_text
                 split_key = doc.get("file_sha256") or document_id
                 split = self._split_name(split_key)
@@ -185,7 +177,7 @@ class OCRPairExporter:
                 pages_count += 1
 
         self._write_jsonl(tmp_path, split_rows)
-        self._write_manifest(tmp_path, run, pages_count, dpi, text_mode)
+        self._write_manifest(tmp_path, run, pages_count, dpi, text_mode, quality.summary())
         if self.export_dir.exists():
             shutil.rmtree(self.export_dir)
         tmp_path.replace(self.export_dir)
@@ -214,10 +206,11 @@ class OCRPairExporter:
             )
 
     def _write_manifest(
-        self, export_dir: Path, run: dict, pages_count: int, dpi: int, text_mode: str
+        self, export_dir: Path, run: dict, pages_count: int, dpi: int, text_mode: str, quality: dict
     ) -> None:
         payload = {
             "export_type": "ocr_pairs",
+            "quality": quality,
             "run_id": run["id"],
             "created_by": PROJECT_METADATA,
             "pages_count": pages_count,

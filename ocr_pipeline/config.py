@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     whitelist_token_ids: list[int] = [128821, 128822]  # <td>, </td>
 
     # Extraction defaults
+    prefer_embedded_text: bool = True
     default_dpi: int = 200
     arabic_dpi: int = 300
     max_tokens: int = 4096

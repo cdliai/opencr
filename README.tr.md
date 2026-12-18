@@ -14,6 +14,14 @@ OpenCR, taranmış PDF’leri optik karakter tanıma (OCR) ile okur. Çıktıyı
 python3 benchmarks/run.py benchmarks/fixtures/synthetic-gold.jsonl benchmarks/fixtures/synthetic-hypotheses.jsonl
 ```
 
+## Metin çıkarma ve denetim
+
+OpenCR, görüntü içermeyen PDF sayfalarında önce gömülü metni denetler. Kısa, bozuk veya görsel içeren sayfalarda OCR kullanır. Her sayfada OCR için `PREFER_EMBEDDED_TEXT=false` ayarlayın. `embedded_pdf_text` kaydında model denemesi ve görüntü çözünürlüğü sıfırdır.
+
+Dışa aktarma dosyasındaki `quality.review` alanı dışlanan sayfaları ve nedenlerini gösterir. Sayfa sayısı tutmazsa belgeyi ayırırız. Boş, başarısız veya ağır hata içeren sayfaların metni dışarı aktarılmaz. Belge içinde yerleri boş kalır. Ağır hata içermeyen uyarıları koruruz. Özgün dosyalar çalışma dizininde kalır.
+
+[50 Türkçe sayfada yayımlanmış üç model çıktısının karşılaştırması](benchmarks/RESULTS.md).
+
 ## Kurulum
 
 ### Docker ile çalıştırma

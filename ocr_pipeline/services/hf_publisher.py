@@ -31,6 +31,10 @@ def _build_dataset_card(
             scripts.add(d["dominant_script"])
         languages.update(str(x) for x in (json.loads(d.get("languages_detected") or "[]") or []))
 
+    manifest = pages_parquet.with_name("manifest.json")
+    report = json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else {}
+    page_count = report.get("pages_count", totals["pages"])
+    document_count = report.get("documents_count", len(documents))
     yaml_lang_block = "\n".join(f"  - {lang}" for lang in (sorted(languages) or ["en"]))
 
     front_matter = (
@@ -39,7 +43,7 @@ def _build_dataset_card(
         "task_categories:\n  - text-generation\n  - feature-extraction\n"
         f"language:\n{yaml_lang_block}\n"
         "tags:\n  - ocr\n  - opencr\n  - cdliai\n  - deepseek-ocr\n  - pdf\n"
-        f"size_categories:\n  - {_size_bucket(totals['pages'])}\n"
+        f"size_categories:\n  - {_size_bucket(page_count)}\n"
         "---\n"
     )
 
@@ -52,16 +56,16 @@ def _build_dataset_card(
         "",
         "## Summary",
         "",
-        f"- **Documents:** {len(documents)}",
-        f"- **Pages:** {totals['pages']}",
-        f"- **Quality:** {totals['pass']} pass · {totals['warn']} warn · "
+        f"- **Documents:** {document_count}",
+        f"- **Exported pages:** {page_count}",
+        f"- **Source pages before filtering:** {totals['pass']} pass · {totals['warn']} warn · "
         f"{totals['fail']} fail · {totals['empty']} empty",
         f"- **Scripts:** {', '.join(sorted(scripts)) or 'unknown'}",
         f"- **Pipeline version:** {run.get('pipeline_version', 'n/a')}",
         "",
         "## Files",
         "",
-        f"- `{pages_parquet.name}` — one row per OCRed page",
+        f"- `{pages_parquet.name}` — one row per included page",
         f"- `{documents_parquet.name}` — one row per document (joined text + summaries)",
         "- `manifest.json` — schema, split strategy, source documents",
         "",
@@ -109,6 +113,8 @@ async def publish_run_to_hf(
             "Dataset Parquet files not found. Run with export_parquet=true first."
         )
 
+    if manifest.exists() and json.loads(manifest.read_text(encoding="utf-8")).get("pages_count") == 0:
+        raise ValueError("No eligible pages to publish. Review the export manifest.")
     resolved_token = _resolve_token(token)
     if not resolved_token:
         raise RuntimeError("No HuggingFace token available. Pass `token` or set HF_TOKEN.")
