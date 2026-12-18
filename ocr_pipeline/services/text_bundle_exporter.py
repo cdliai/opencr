@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ocr_pipeline.config import settings
 from ocr_pipeline.services.dataset_exporter import PROJECT_METADATA
-from ocr_pipeline.services.output_writer import PAGE_BREAK
+from ocr_pipeline.services.export_quality import ExportQuality, document_text
 from ocr_pipeline.services.text_normalizer import TextNormalizer
 
 
@@ -34,13 +34,6 @@ class TextBundleExporter:
             return ""
         path = Path(path_str)
         return path.read_text(encoding="utf-8") if path.exists() else ""
-
-    @staticmethod
-    def _split_pages(text: str, total_pages: int) -> list[str]:
-        pages = text.split(PAGE_BREAK) if text else [""]
-        if len(pages) < total_pages:
-            pages.extend([""] * (total_pages - len(pages)))
-        return pages[:total_pages]
 
     @staticmethod
     def _json_list(raw) -> list[str]:
@@ -96,6 +89,7 @@ class TextBundleExporter:
         page_rows: list[dict] = []
         document_rows: list[dict] = []
 
+        quality = ExportQuality()
         for doc in documents:
             document_id = doc["document_id"]
             if doc.get("status") != "completed":
@@ -110,9 +104,12 @@ class TextBundleExporter:
             )
             raw_text = self._read_text(doc.get("artifact_raw_txt"))
             clean_text = self._read_text(doc.get("artifact_clean_txt"))
-            normalized_text = self.normalizer.normalize_for_nlp(clean_text)
-            if not raw_text and not clean_text:
+            selected = quality.select(document_id, total_pages,
+                                      pages_by_document.get(document_id, []), raw_text, clean_text)
+            if not selected:
                 continue
+            raw_text, clean_text = document_text(selected, total_pages)
+            normalized_text = self.normalizer.normalize_for_nlp(clean_text)
 
             catalog = catalog_by_document.get(document_id, {})
             display_name = (
@@ -131,22 +128,16 @@ class TextBundleExporter:
                 normalized_text, encoding="utf-8"
             )
 
-            raw_pages = self._split_pages(raw_text, total_pages)
-            clean_pages = self._split_pages(clean_text, total_pages)
-            normalized_pages = [
-                self.normalizer.normalize_for_nlp(page) for page in clean_pages
-            ]
             page_meta = {
                 row["page_num"]: row for row in pages_by_document.get(document_id, [])
             }
             language = self._language_list(catalog.get("language"))
             document_quality_flags: set[str] = set()
 
-            for page_num in range(1, total_pages + 1):
+            for page_num in sorted(selected):
                 meta = page_meta.get(page_num, {})
-                page_raw = raw_pages[page_num - 1]
-                page_clean = clean_pages[page_num - 1]
-                page_normalized = normalized_pages[page_num - 1]
+                page_raw, page_clean = selected[page_num]
+                page_normalized = self.normalizer.normalize_for_nlp(page_clean)
                 quality_flags = self._json_list(meta.get("quality_flags"))
                 document_quality_flags.update(quality_flags)
                 page_rows.append(
@@ -225,7 +216,7 @@ class TextBundleExporter:
 
         self._write_jsonl(tmp_path / "pages.jsonl", page_rows)
         self._write_jsonl(tmp_path / "documents.jsonl", document_rows)
-        self._write_manifest(tmp_path, run, len(document_rows), len(page_rows))
+        self._write_manifest(tmp_path, run, len(document_rows), len(page_rows), quality.summary())
 
         if self.export_dir.exists():
             shutil.rmtree(self.export_dir)
@@ -255,10 +246,11 @@ class TextBundleExporter:
 
     @staticmethod
     def _write_manifest(
-        export_dir: Path, run: dict, documents_count: int, pages_count: int
+        export_dir: Path, run: dict, documents_count: int, pages_count: int, quality: dict
     ) -> None:
         payload = {
             "export_type": "text_bundle",
+            "quality": quality,
             "run_id": run["id"],
             "created_by": PROJECT_METADATA,
             "documents_count": documents_count,

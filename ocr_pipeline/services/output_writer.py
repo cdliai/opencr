@@ -54,6 +54,12 @@ class OutputWriter:
         pages_script: list[ScriptAnalysis],
         doc_metadata: DocumentMetadata,
     ) -> None:
+        count = doc_metadata.total_pages
+        if (any(len(items) != count for items in
+                (raw_pages_text, clean_pages_text, pages_metadata, pages_script))
+                or [m.page_num for m in pages_metadata] != list(range(1, count + 1))
+                or any(PAGE_BREAK in text for text in raw_pages_text + clean_pages_text)):
+            raise ValueError("Ambiguous physical page order or page count")
         paths.raw_txt.write_text(PAGE_BREAK.join(raw_pages_text), encoding="utf-8")
         paths.clean_txt.write_text(PAGE_BREAK.join(clean_pages_text), encoding="utf-8")
         self.write_markdown(paths, clean_pages_text, pages_metadata, pages_script, doc_metadata)

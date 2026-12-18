@@ -8,7 +8,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from ocr_pipeline.models.metadata import DocumentMetadata
-from ocr_pipeline.services.output_writer import PAGE_BREAK
+from ocr_pipeline.services.export_quality import ExportQuality, document_text
 from ocr_pipeline.services.run_storage import ArtifactPaths
 
 
@@ -47,13 +47,6 @@ class DatasetExporter:
         self.dataset_dir = dataset_dir
 
     @staticmethod
-    def _split_pages(text: str, total_pages: int) -> list[str]:
-        pages = text.split(PAGE_BREAK) if text else [""]
-        if len(pages) < total_pages:
-            pages.extend([""] * (total_pages - len(pages)))
-        return pages[:total_pages]
-
-    @staticmethod
     def _split_name(stable_key: str) -> str:
         bucket = (
             int(hashlib.sha256(stable_key.encode("utf-8")).hexdigest()[:8], 16) % 100
@@ -87,6 +80,7 @@ class DatasetExporter:
         page_rows: list[dict] = []
         document_rows: list[dict] = []
 
+        quality = ExportQuality()
         for entry in documents:
             doc_meta = entry.metadata
             catalog = entry.catalog_metadata or {}
@@ -106,13 +100,19 @@ class DatasetExporter:
                 if paths.markdown.exists()
                 else ""
             )
-            raw_pages = self._split_pages(raw_text, doc_meta.total_pages)
-            clean_pages = self._split_pages(clean_text, doc_meta.total_pages)
+            selected = quality.select(entry.document_id, doc_meta.total_pages,
+                                      [vars(m) for m in doc_meta.pages], raw_text, clean_text)
+            if not selected:
+                continue
+            if len(selected) != doc_meta.total_pages:
+                raw_text, clean_text = document_text(selected, doc_meta.total_pages)
+                # The original Markdown still contains quarantined pages.
+                markdown_text = ""
             split = self._split_name(doc_meta.file_sha256)
-
-            for page_meta, page_raw_text, page_clean_text in zip(
-                doc_meta.pages, raw_pages, clean_pages
-            ):
+            for page_meta in doc_meta.pages:
+                if page_meta.page_num not in selected:
+                    continue
+                page_raw_text, page_clean_text = selected[page_meta.page_num]
                 page_id = f"{entry.document_id}_page_{page_meta.page_num:04d}"
                 page_rows.append(
                     {
@@ -144,6 +144,7 @@ class DatasetExporter:
                         "raw_text_sha256": self._text_sha256(page_raw_text),
                         "clean_text_sha256": self._text_sha256(page_clean_text),
                         "validation_status": page_meta.validation_status,
+                        "extraction_mode": page_meta.extraction_mode,
                         "validation_issues": page_meta.validation_issues,
                         "script_direction": page_meta.script_direction,
                         "primary_script": page_meta.primary_script,
@@ -212,6 +213,7 @@ class DatasetExporter:
 
         manifest_payload = {
             "export_id": export_id,
+            "quality": quality.summary(),
             "run_id": run_id,
             "created_by": PROJECT_METADATA,
             "documents_count": len(document_rows),

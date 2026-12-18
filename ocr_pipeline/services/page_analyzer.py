@@ -16,6 +16,7 @@ class PageProfile:
     estimated_complexity: str  # "simple" | "moderate" | "complex"
     recommended_dpi: int
     recommended_mode: str  # "markdown" | "free_ocr" | "figure"
+    embedded_text: str = ""
 
 
 class PageAnalyzer:
@@ -25,18 +26,11 @@ class PageAnalyzer:
     """
 
     def analyze_document(self, pdf_path: Path) -> list[PageProfile]:
-        doc = pymupdf.open(str(pdf_path))
-        profiles = []
-
-        for page_num in range(len(doc)):
-            page = doc[page_num]
-            profiles.append(self._analyze_page(page, page_num + 1))
-
-        doc.close()
-        return profiles
+        with pymupdf.open(str(pdf_path)) as doc:
+            return [self._analyze_page(page, i) for i, page in enumerate(doc, 1)]
 
     def _analyze_page(self, page, page_num: int) -> PageProfile:
-        text = page.get_text().strip()
+        text = page.get_text(sort=True).strip()
         has_text = len(text) > 50
         images = page.get_images()
         has_images = len(images) > 0
@@ -62,9 +56,6 @@ class PageAnalyzer:
         if not has_text and has_images:
             dpi = 300
             mode = "markdown"
-        elif has_images and not has_text:
-            dpi = 300
-            mode = "figure"
         elif complexity == "complex":
             dpi = 200
             mode = "markdown"
@@ -74,6 +65,7 @@ class PageAnalyzer:
 
         return PageProfile(
             page_num=page_num,
+            embedded_text=text if has_text and not has_images else "",
             has_embedded_text=has_text,
             embedded_text_length=len(text),
             has_images=has_images,

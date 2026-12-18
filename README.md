@@ -14,6 +14,14 @@ Run the [synthetic scoring controls](benchmarks/README.md) from the repository r
 python3 benchmarks/run.py benchmarks/fixtures/synthetic-gold.jsonl benchmarks/fixtures/synthetic-hypotheses.jsonl
 ```
 
+## Extraction and export checks
+
+On a text-only PDF page, OpenCR tries validated embedded text before rendering. Set `PREFER_EMBEDDED_TEXT=false` to force OCR. Pages containing images, short or damaged text still use the model. An extraction mode of `embedded_pdf_text` means zero model attempts and zero render DPI.
+
+Inspect `quality.review` in the export manifest. A page count mismatch excludes the whole document. Failed, empty and severely contaminated pages are omitted from page records. Document text preserves empty positions. Warnings remain unless a hard flag applies. Original files stay in run storage for review.
+
+[Compare three archived predictions on 50 Turkish pages](benchmarks/RESULTS.md).
+
 ## Quickstart
 
 ### Option 1 — Docker (NVIDIA GPU, primary path)
