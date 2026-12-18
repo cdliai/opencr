@@ -1,36 +1,47 @@
-# <img src="public/opencr-logo.png" width="40" valign="middle"> OpenCR: Türkçe ve Karmaşık Dokümanlar İçin Yüksek Performanslı OCR Hattı
+# <img src="public/opencr-logo.png" width="40" valign="middle" alt=""> OpenCR · Türkçe belgeler için OCR
 
-OpenCR, özellikle Türkçe metinler, arşiv dokümanları ve karmaşık sayfa yapısına sahip PDF'leri, yapay zeka eğitimine hazır (HuggingFace-ready) tertemiz veri setlerine dönüştüren uçtan uca bir sistemdir.
+[English](README.md) · [CDLI’de örnekler](https://cdli.ai/acik-kaynak/opencr) · [Wiki](https://github.com/cdliai/opencr/wiki/Turkce) · [Katkı verenler](https://cdli.ai/acik-kaynak/katki-verenler?project=opencr)
 
-## Neden OpenCR?
+OpenCR, taranmış PDF’leri optik karakter tanıma (OCR) ile okur. Çıktıyı sayfa ve belge düzeyinde Parquet biçiminde kaydeder. Türkçe arşivlerde arama yaparken veya bir dil modeli için veri hazırlarken ham metni, temiz metni ve sayfa numarasını birlikte inceleyebilirsiniz.
 
-- **Türkçe Odaklı Doğruluk:** DeepSeek-OCR-2 tabanlı yapısıyla, standart OCR araçlarının zorlandığı Türkçe karakterlerde ve karmaşık sayfa düzenlerinde güçlü bir başlangıç noktası sağlar.
-- **Veri Seti Fabrikası:** Çıkarılan metinleri doğrudan `.parquet` formatında paketler ve tek tıkla HuggingFace'e yüklemeye hazır hale getirir.
-- **Operatör Konsolu:** İşlemleri izlemek, sayfa sayfa kontrol etmek ve hataları düzeltmek için modern bir web arayüzü sunar.
+## GPU olmadan deneyin
+
+[Anadolu OCR Corpus örneği](https://github.com/cdliai/opencr/wiki/Corpus) 52 PDF’den çıkarılan 18.897 sayfayı içerir. Test bölümünü indirip 104. sayfada satır sonunda bölünen bir sözcüğün nasıl birleştiğini denetleyin. Kayıtların otomatik kontrol durumları doğruluk ölçümü sağlamaz. [Karakter ve sözcük hata oranlarını](https://github.com/cdliai/opencr/wiki/Evaluation) bağımsız bir referans metinle ölçün.
+
+[Ölçüm aracını](benchmarks/README.md) depo kökünde Python 3.11 veya üzeriyle sınayın. Örnek çıktıda dördüncü sayfa, eksik sayfaların nasıl sayıldığını göstermek için atlandı.
+
+```bash
+python3 benchmarks/run.py benchmarks/fixtures/synthetic-gold.jsonl benchmarks/fixtures/synthetic-hypotheses.jsonl
+```
 
 ## Kurulum
 
-### Docker ile Çalıştırma (NVIDIA GPU Gerekir)
+### Docker ile çalıştırma
+
+Docker, NVIDIA GPU ve NVIDIA Container Toolkit gerekir.
 ```bash
 docker compose up -d
 ```
 
-### Harici Model Sunucusu ile Geliştirme
-Zaten çalışan OpenAI-compatible bir vLLM / GPU endpoint'iniz varsa:
+http://localhost:39672 adresinde **Documents → Upload PDFs** yoluyla PDF yükleyin. Belgeyi seçip **Start run** düğmesine basın. Uyarı alan sayfaları **Runs** bölümünden inceleyin.
+
+### Harici model sunucusuyla geliştirme
+
+DeepSeek-OCR-2 çalıştıran, OpenAI uyumlu bir sunucunuz varsa aşağıdaki adımları izleyin. Sunucu anahtar istiyorsa uygulamayı başlatmadan önce `MODEL_API_KEY` ortam değişkenini ayarlayın.
 
 1. **Klasör ve Ortam Hazırlığı:**
    ```bash
    mkdir -p input output
    python3 -m venv .venv
    source .venv/bin/activate
-   pip install -r ocr_pipeline/requirements.txt
+   python -m pip install -r ocr_pipeline/requirements.txt
    ```
 
 2. **Başlatma:**
    ```bash
    export INPUT_DIR="./input"
    export OUTPUT_DIR="./output"
-   MODEL_BACKEND=remote MODEL_SERVER_URL="https://your-endpoint" ./scripts/start.sh
+   HOST=127.0.0.1 MODEL_BACKEND=remote MODEL_SERVER_URL="https://your-endpoint" ./scripts/start.sh
    ```
    Erişim: **http://localhost:39672**
 
@@ -94,6 +105,8 @@ make lint            # ruff check
 Testler `tests/` altında.
 
 ## Katkı
+
+[Geliştirme öncelikleri](https://github.com/cdliai/opencr/wiki/Roadmap) · [Açık konular](https://github.com/cdliai/opencr/issues)
 
 Katkılara açığız: hata bildirimleri, Türkçe test örnekleri, başka OCR motorlarıyla karşılaştırmalar, kurulum tarifleri ve doküman çevirileri özellikle işimize yarar. Ayrıntılar için [CONTRIBUTING.md](./CONTRIBUTING.md).
 
